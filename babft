@@ -1,0 +1,196 @@
+local UserInputService = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local autoFarming = false
+local flySpeed = 390.45
+local flyDuration = 21.5
+local centerPosition = Vector3.new(0, 100, 0)
+local chestPosition = Vector3.new(15, -5, 9495)
+local secondGui
+local bodyVelocity 
+local totalCoins = 0 
+local antiAFKEnabled = false 
+
+
+local function makeDraggable(gui)
+    local dragging
+    local dragInput
+    local dragStart
+    local startPos
+
+    local function update(input)
+        local delta = input.Position - dragStart
+        gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+
+    gui.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = gui.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    gui.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            update(input)
+        end
+    end)
+end
+
+
+function showAutoFarmGUI()
+    secondGui = Instance.new("ScreenGui", game.CoreGui)
+    secondGui.Name = "BABFT_MainUI"
+    
+    local MainFrame = Instance.new("Frame", secondGui)
+    MainFrame.Size = UDim2.new(0, 300, 0, 280)
+    MainFrame.Position = UDim2.new(0.5, -150, 0.5, -140)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    MainFrame.BorderSizePixel = 0
+    
+
+    makeDraggable(MainFrame)
+
+    local Title = Instance.new("TextLabel", MainFrame)
+    Title.Size = UDim2.new(1, 0, 0, 40)
+    Title.Text = "BABFT Auto Farm | Zmdaks"
+    Title.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Title.Font = Enum.Font.GothamBold
+    Title.TextSize = 16
+
+    local CoinsLabel = Instance.new("TextLabel", MainFrame)
+    CoinsLabel.Size = UDim2.new(1, 0, 0, 30)
+    CoinsLabel.Position = UDim2.new(0, 0, 0, 45)
+    CoinsLabel.Text = "Заработано: 0"
+    CoinsLabel.BackgroundTransparency = 1
+    CoinsLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+    CoinsLabel.Font = Enum.Font.GothamBold
+    CoinsLabel.TextSize = 16
+
+    local ToggleButton = Instance.new("TextButton", MainFrame)
+    ToggleButton.Text = "Start Auto Farm"
+    ToggleButton.Size = UDim2.new(0.8, 0, 0, 40)
+    ToggleButton.Position = UDim2.new(0.1, 0, 0, 85)
+    ToggleButton.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+    ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+    local AntiAFKButton = Instance.new("TextButton", MainFrame)
+    AntiAFKButton.Text = "Enable Anti-AFK"
+    AntiAFKButton.Size = UDim2.new(0.8, 0, 0, 40)
+    AntiAFKButton.Position = UDim2.new(0.1, 0, 0, 135)
+    AntiAFKButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    AntiAFKButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+    local HideButton = Instance.new("TextButton", MainFrame)
+    HideButton.Text = "Close / Destroy UI"
+    HideButton.Size = UDim2.new(0.8, 0, 0, 40)
+    HideButton.Position = UDim2.new(0.1, 0, 0, 185)
+    HideButton.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+    HideButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+    -- Логика кнопок
+    ToggleButton.MouseButton1Click:Connect(function()
+        autoFarming = not autoFarming
+        ToggleButton.Text = autoFarming and "Stop Auto Farm" or "Start Auto Farm"
+        ToggleButton.BackgroundColor3 = autoFarming and Color3.fromRGB(150, 50, 50) or Color3.fromRGB(50, 150, 50)
+        if autoFarming then
+            startAutoFarm(CoinsLabel)
+        else
+            stopFlying()
+            teleportToTeamBase()
+        end
+    end)
+
+    AntiAFKButton.MouseButton1Click:Connect(function()
+        antiAFKEnabled = not antiAFKEnabled
+        AntiAFKButton.Text = antiAFKEnabled and "Disable Anti-AFK" or "Enable Anti-AFK"
+        if antiAFKEnabled then
+            startAntiAFK()
+        end
+    end)
+
+    HideButton.MouseButton1Click:Connect(function()
+        secondGui:Destroy()
+    end)
+end
+
+
+function startAntiAFK()
+    task.spawn(function()
+        while antiAFKEnabled do
+            local character = player.Character or player.CharacterAdded:Wait()
+            local hrp = character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.CFrame = hrp.CFrame * CFrame.new(0, 0, math.random(-1, 1))
+            end
+            task.wait(2)
+        end
+    end)
+end
+
+function startAutoFarm(CoinsLabel)
+    task.spawn(function()
+        while autoFarming do
+            local character = player.Character or player.CharacterAdded:Wait()
+            local hrp = character:FindFirstChild("HumanoidRootPart")
+
+            if hrp then
+                hrp.CFrame = CFrame.new(centerPosition)
+                enableNoclip(character)
+
+                bodyVelocity = Instance.new("BodyVelocity")
+                bodyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+                bodyVelocity.Velocity = Vector3.new(0, 0, flySpeed)
+                bodyVelocity.Parent = hrp
+
+                task.wait(flyDuration)
+
+                if bodyVelocity then bodyVelocity:Destroy() end
+                hrp.CFrame = CFrame.new(chestPosition)
+                task.wait(1)
+                character:BreakJoints()
+
+                totalCoins = totalCoins + 80
+                CoinsLabel.Text = "Заработано: " .. totalCoins
+
+                task.wait(9) 
+            end
+        end
+    end)
+end
+
+function stopFlying()
+    if bodyVelocity then bodyVelocity:Destroy() end
+end
+
+function teleportToTeamBase()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        hrp.CFrame = CFrame.new(0, 10, 0)
+    end
+end
+
+function enableNoclip(character)
+    for _, part in pairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = false
+        end
+    end
+end
+
+
+showAutoFarmGUI()
